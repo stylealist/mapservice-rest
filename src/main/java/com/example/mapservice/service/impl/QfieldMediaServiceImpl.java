@@ -1,9 +1,11 @@
 package com.example.mapservice.service.impl;
 
+import com.example.mapservice.integration.IntegrationMeter;
 import com.example.mapservice.mapper.QfieldFacilityMapper;
 import com.example.mapservice.service.QfieldMediaService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +42,10 @@ import java.util.regex.Pattern;
 public class QfieldMediaServiceImpl implements QfieldMediaService {
 
     private final QfieldFacilityMapper mapper;
+    /** 관리자 페이지 "외부 연동" 탭의 기록기(2026-12-23). */
+    private final IntegrationMeter meter;
+
+    static final String METER_ID = "qfieldcloud-media";
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -66,6 +72,12 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
 
     /** source_table 접두어 → 프로젝트 id 캐시 */
     private final Map<String, String> projectIdCache = new ConcurrentHashMap<>();
+
+    @PostConstruct
+    void registerMeter() {
+        meter.register(METER_ID, "QFieldCloud 첨부(서비스 계정)", "QFieldCloud",
+                "시설물 사진 · 음성 · 영상 중계", () -> !username.isBlank() && !password.isBlank(), null);
+    }
 
     @Override
     public MediaContent getFacilityMedia(String totalId, String path) {
@@ -152,8 +164,13 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
                 .GET()
                 .build();
 
+        long t0 = IntegrationMeter.start();
         try {
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            // 401 · 403 은 토큰이 만료된 것일 수 있어 다시 받은 뒤의 결과로 센다. 404 는 정상으로 답한 것이다.
+            if (response.statusCode() != 401 && response.statusCode() != 403) {
+                meter.record(METER_ID, t0, response.statusCode() >= 500 ? "UPSTREAM_ERROR" : null, response.statusCode());
+            }
             if (response.statusCode() == 404) {
                 throw new MediaException(MediaError.FILE_NOT_FOUND, "QFieldCloud 에 파일이 없습니다: " + path);
             }
@@ -166,6 +183,11 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
                         .GET()
                         .build();
                 HttpResponse<byte[]> retryResponse = httpClient.send(retry, HttpResponse.BodyHandlers.ofByteArray());
+                if (retryResponse.statusCode() / 100 == 2) {
+                    meter.ok(METER_ID, t0);
+                } else {
+                    meter.failStatus(METER_ID, t0, retryResponse.statusCode());
+                }
                 if (retryResponse.statusCode() / 100 != 2) {
                     throw new MediaException(MediaError.UPSTREAM_ERROR,
                             "QFieldCloud 응답 오류: " + retryResponse.statusCode());
@@ -179,6 +201,7 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
         } catch (MediaException e) {
             throw e;
         } catch (Exception e) {
+            meter.failException(METER_ID, t0, e);
             throw new MediaException(MediaError.UPSTREAM_ERROR, "QFieldCloud 요청 실패: " + e.getMessage());
         }
     }
@@ -189,15 +212,19 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
                 .timeout(Duration.ofSeconds(30))
                 .GET()
                 .build();
+        long t0 = IntegrationMeter.start();
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
+                meter.failStatus(METER_ID, t0, response.statusCode());
                 throw new MediaException(MediaError.UPSTREAM_ERROR, what + " 실패: " + response.statusCode());
             }
+            meter.ok(METER_ID, t0);
             return response.body();
         } catch (MediaException e) {
             throw e;
         } catch (Exception e) {
+            meter.failException(METER_ID, t0, e);
             throw new MediaException(MediaError.UPSTREAM_ERROR, what + " 실패: " + e.getMessage());
         }
     }
@@ -217,15 +244,21 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
 
+        long t0 = IntegrationMeter.start();
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
+                // 서비스 계정의 아이디 · 비밀번호가 틀린 것(400 · 401)은 이 연동의 "키" 가 막힌 것이다
+                int status = response.statusCode();
+                meter.record(METER_ID, t0, status == 400 || status == 401 || status == 403 ? "KEY_REJECTED"
+                        : status >= 500 ? "UPSTREAM_ERROR" : "CONFIG_ERROR", status);
                 throw new MediaException(MediaError.UPSTREAM_ERROR, "QFieldCloud 로그인 실패: " + response.statusCode());
             }
             String token = objectMapper.readTree(response.body()).path("token").asText("");
             if (token.isBlank()) {
                 throw new MediaException(MediaError.UPSTREAM_ERROR, "QFieldCloud 로그인 응답에 토큰이 없습니다.");
             }
+            meter.ok(METER_ID, t0);
             cachedToken = token;
             tokenIssuedAtMillis = System.currentTimeMillis();
             log.info("QFieldCloud 토큰을 새로 발급했습니다.");
@@ -233,6 +266,7 @@ public class QfieldMediaServiceImpl implements QfieldMediaService {
         } catch (MediaException e) {
             throw e;
         } catch (Exception e) {
+            meter.failException(METER_ID, t0, e);
             throw new MediaException(MediaError.UPSTREAM_ERROR, "QFieldCloud 로그인 실패: " + e.getMessage());
         }
     }
