@@ -14,4 +14,9 @@ public interface WfsService {
     String pharmacyInfo(double[] bbox, int limit) throws Exception;
     String hospitalInfo(double[] bbox, int limit) throws Exception;
     String governmentOfficeInfo(double[] bbox, int limit) throws Exception;
+    String schoolInfo(double[] bbox, int limit) throws Exception;
+    String parkInfo(double[] bbox, int limit) throws Exception;
+    String libraryInfo(double[] bbox, int limit) throws Exception;
+    String marketInfo(double[] bbox, int limit) throws Exception;
+    String martInfo(double[] bbox, int limit) throws Exception;
 }

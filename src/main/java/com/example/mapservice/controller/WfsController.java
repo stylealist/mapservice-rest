@@ -71,6 +71,41 @@ public class WfsController {
         return respond("관공서", bbox, limit, wfsService::governmentOfficeInfo);
     }
 
+    @GetMapping("/school-info")
+    public ResponseEntity<String> schoolInfo(
+            @RequestParam(value = "bbox", required = false) String bbox,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return respond("초·중·고 학교", bbox, limit, wfsService::schoolInfo);
+    }
+
+    @GetMapping("/park-info")
+    public ResponseEntity<String> parkInfo(
+            @RequestParam(value = "bbox", required = false) String bbox,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return respond("도시공원", bbox, limit, wfsService::parkInfo);
+    }
+
+    @GetMapping("/library-info")
+    public ResponseEntity<String> libraryInfo(
+            @RequestParam(value = "bbox", required = false) String bbox,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return respond("도서관", bbox, limit, wfsService::libraryInfo);
+    }
+
+    @GetMapping("/market-info")
+    public ResponseEntity<String> marketInfo(
+            @RequestParam(value = "bbox", required = false) String bbox,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return respond("전통시장", bbox, limit, wfsService::marketInfo);
+    }
+
+    @GetMapping("/mart-info")
+    public ResponseEntity<String> martInfo(
+            @RequestParam(value = "bbox", required = false) String bbox,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return respond("대형마트·백화점", bbox, limit, wfsService::martInfo);
+    }
+
     /**
      * bbox 를 주면 그 화면 영역만, 주지 않으면 기존처럼 전국 전체를 내려준다.
      *

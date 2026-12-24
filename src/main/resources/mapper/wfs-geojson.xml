@@ -467,4 +467,319 @@
                    'features', coalesce(json_agg(feature), '[]'::json))::text
           from feat
     </select>
+
+    <select id="schoolInfoByBbox" resultType="String">
+        with bounds as (
+            select st_makeenvelope(#{minX}, #{minY}, #{maxX}, #{maxY}, 3857) as box,
+                   #{minX}::double precision as min_x,
+                   #{minY}::double precision as min_y,
+                   greatest((#{maxX}::double precision - #{minX}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_w,
+                   greatest((#{maxY}::double precision - #{minY}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_h
+        ), ranked as (
+            select s.school_id,
+                   s.school_nm,
+                   s.school_level,
+                   s.establish_type,
+                   s.main_branch,
+                   s.operation_state,
+                   s.rdnmadr,
+                   s.lnmadr,
+                   s.edofc_nm,
+                   s.sprt_edofc_nm,
+                   s.lon,
+                   s.lat,
+                   s.geom,
+                   row_number() over (
+                       partition by floor((st_x(s.geom) - b.min_x) / b.cell_w),
+                                    floor((st_y(s.geom) - b.min_y) / b.cell_h)
+                       order by s.school_id
+                   ) as rn
+              from map.school s, bounds b
+             where s.geom is not null
+               and coalesce(s.operation_state, '') &lt;&gt; '폐교'
+               and st_intersects(s.geom, b.box)
+        ), capped as (
+            select * from ranked
+             order by rn, school_id
+             limit #{limit}
+        ), feat as (
+            select json_build_object(
+                       'type', 'Feature',
+                       'id', 'map:school.' || school_id,
+                       'geometry', st_asgeojson(geom)::json,
+                       'properties', json_build_object(
+                           'school_id', school_id,
+                           'school_nm', school_nm,
+                           'school_level', school_level,
+                           'establish_type', establish_type,
+                           'main_branch', main_branch,
+                           'operation_state', operation_state,
+                           'rdnmadr', rdnmadr,
+                           'lnmadr', lnmadr,
+                           'edofc_nm', edofc_nm,
+                           'sprt_edofc_nm', sprt_edofc_nm,
+                           'lon', lon,
+                           'lat', lat)) as feature
+              from capped
+        )
+        select json_build_object(
+                   'type', 'FeatureCollection',
+                   'features', coalesce(json_agg(feature), '[]'::json))::text
+          from feat
+    </select>
+
+    <select id="parkInfoByBbox" resultType="String">
+        with bounds as (
+            select st_makeenvelope(#{minX}, #{minY}, #{maxX}, #{maxY}, 3857) as box,
+                   #{minX}::double precision as min_x,
+                   #{minY}::double precision as min_y,
+                   greatest((#{maxX}::double precision - #{minX}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_w,
+                   greatest((#{maxY}::double precision - #{minY}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_h
+        ), ranked as (
+            select p.park_id,
+                   p.park_nm,
+                   p.park_se,
+                   p.rdnmadr,
+                   p.lnmadr,
+                   p.park_ar,
+                   p.mvm_fclty,
+                   p.amsmt_fclty,
+                   p.cnvnnc_fclty,
+                   p.phone_number,
+                   p.lon,
+                   p.lat,
+                   p.geom,
+                   row_number() over (
+                       partition by floor((st_x(p.geom) - b.min_x) / b.cell_w),
+                                    floor((st_y(p.geom) - b.min_y) / b.cell_h)
+                       order by p.park_id
+                   ) as rn
+              from map.park p, bounds b
+             where p.geom is not null
+               and st_intersects(p.geom, b.box)
+        ), capped as (
+            select * from ranked
+             order by rn, park_id
+             limit #{limit}
+        ), feat as (
+            select json_build_object(
+                       'type', 'Feature',
+                       'id', 'map:park.' || park_id,
+                       'geometry', st_asgeojson(geom)::json,
+                       'properties', json_build_object(
+                           'park_id', park_id,
+                           'park_nm', park_nm,
+                           'park_se', park_se,
+                           'rdnmadr', rdnmadr,
+                           'lnmadr', lnmadr,
+                           'park_ar', park_ar,
+                           'mvm_fclty', mvm_fclty,
+                           'amsmt_fclty', amsmt_fclty,
+                           'cnvnnc_fclty', cnvnnc_fclty,
+                           'phone_number', phone_number,
+                           'lon', lon,
+                           'lat', lat)) as feature
+              from capped
+        )
+        select json_build_object(
+                   'type', 'FeatureCollection',
+                   'features', coalesce(json_agg(feature), '[]'::json))::text
+          from feat
+    </select>
+
+    <select id="libraryInfoByBbox" resultType="String">
+        with bounds as (
+            select st_makeenvelope(#{minX}, #{minY}, #{maxX}, #{maxY}, 3857) as box,
+                   #{minX}::double precision as min_x,
+                   #{minY}::double precision as min_y,
+                   greatest((#{maxX}::double precision - #{minX}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_w,
+                   greatest((#{maxY}::double precision - #{minY}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_h
+        ), ranked as (
+            select l.library_id,
+                   l.library_nm,
+                   l.library_se,
+                   l.ctprvn_nm,
+                   l.signgu_nm,
+                   l.rdnmadr,
+                   l.close_day,
+                   l.weekday_open,
+                   l.weekday_close,
+                   l.seat_cnt,
+                   l.book_cnt,
+                   l.phone_number,
+                   l.homepage_url,
+                   l.lon,
+                   l.lat,
+                   l.geom,
+                   row_number() over (
+                       partition by floor((st_x(l.geom) - b.min_x) / b.cell_w),
+                                    floor((st_y(l.geom) - b.min_y) / b.cell_h)
+                       order by l.library_id
+                   ) as rn
+              from map.library l, bounds b
+             where l.geom is not null
+               and st_intersects(l.geom, b.box)
+        ), capped as (
+            select * from ranked
+             order by rn, library_id
+             limit #{limit}
+        ), feat as (
+            select json_build_object(
+                       'type', 'Feature',
+                       'id', 'map:library.' || library_id,
+                       'geometry', st_asgeojson(geom)::json,
+                       'properties', json_build_object(
+                           'library_id', library_id,
+                           'library_nm', library_nm,
+                           'library_se', library_se,
+                           'ctprvn_nm', ctprvn_nm,
+                           'signgu_nm', signgu_nm,
+                           'rdnmadr', rdnmadr,
+                           'close_day', close_day,
+                           'weekday_open', weekday_open,
+                           'weekday_close', weekday_close,
+                           'seat_cnt', seat_cnt,
+                           'book_cnt', book_cnt,
+                           'phone_number', phone_number,
+                           'homepage_url', homepage_url,
+                           'lon', lon,
+                           'lat', lat)) as feature
+              from capped
+        )
+        select json_build_object(
+                   'type', 'FeatureCollection',
+                   'features', coalesce(json_agg(feature), '[]'::json))::text
+          from feat
+    </select>
+
+    <select id="marketInfoByBbox" resultType="String">
+        with bounds as (
+            select st_makeenvelope(#{minX}, #{minY}, #{maxX}, #{maxY}, 3857) as box,
+                   #{minX}::double precision as min_x,
+                   #{minY}::double precision as min_y,
+                   greatest((#{maxX}::double precision - #{minX}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_w,
+                   greatest((#{maxY}::double precision - #{minY}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_h
+        ), ranked as (
+            select m.market_id,
+                   m.market_nm,
+                   m.market_se,
+                   m.estbl_cycle,
+                   m.rdnmadr,
+                   m.lnmadr,
+                   m.stor_cnt,
+                   m.use_gcct,
+                   m.toilet_yn,
+                   m.parking_yn,
+                   m.phone_number,
+                   m.lon,
+                   m.lat,
+                   m.geom,
+                   row_number() over (
+                       partition by floor((st_x(m.geom) - b.min_x) / b.cell_w),
+                                    floor((st_y(m.geom) - b.min_y) / b.cell_h)
+                       order by m.market_id
+                   ) as rn
+              from map.market m, bounds b
+             where m.geom is not null
+               and st_intersects(m.geom, b.box)
+        ), capped as (
+            select * from ranked
+             order by rn, market_id
+             limit #{limit}
+        ), feat as (
+            select json_build_object(
+                       'type', 'Feature',
+                       'id', 'map:market.' || market_id,
+                       'geometry', st_asgeojson(geom)::json,
+                       'properties', json_build_object(
+                           'market_id', market_id,
+                           'market_nm', market_nm,
+                           'market_se', market_se,
+                           'estbl_cycle', estbl_cycle,
+                           'rdnmadr', rdnmadr,
+                           'lnmadr', lnmadr,
+                           'stor_cnt', stor_cnt,
+                           'use_gcct', use_gcct,
+                           'toilet_yn', toilet_yn,
+                           'parking_yn', parking_yn,
+                           'phone_number', phone_number,
+                           'lon', lon,
+                           'lat', lat)) as feature
+              from capped
+        )
+        select json_build_object(
+                   'type', 'FeatureCollection',
+                   'features', coalesce(json_agg(feature), '[]'::json))::text
+          from feat
+    </select>
+
+    <select id="martInfoByBbox" resultType="String">
+        with bounds as (
+            select st_makeenvelope(#{minX}, #{minY}, #{maxX}, #{maxY}, 3857) as box,
+                   #{minX}::double precision as min_x,
+                   #{minY}::double precision as min_y,
+                   greatest((#{maxX}::double precision - #{minX}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_w,
+                   greatest((#{maxY}::double precision - #{minY}::double precision)
+                            / ceil(sqrt(#{limit}::double precision)), 1e-6) as cell_h
+        ), ranked as (
+            select m.mng_no,
+                   m.bplc_nm,
+                   m.stor_se_nm,
+                   m.bzstat_se_nm,
+                   m.sals_stts_nm,
+                   m.dtl_sals_stts_nm,
+                   m.lctn_area,
+                   m.rdnmadr,
+                   m.lnmadr,
+                   m.phone_number,
+                   m.lon,
+                   m.lat,
+                   m.geom,
+                   row_number() over (
+                       partition by floor((st_x(m.geom) - b.min_x) / b.cell_w),
+                                    floor((st_y(m.geom) - b.min_y) / b.cell_h)
+                       order by m.mng_no
+                   ) as rn
+              from map.mart m, bounds b
+             where m.geom is not null
+               and coalesce(m.sals_stts_cd, '01') = '01'
+               and st_intersects(m.geom, b.box)
+        ), capped as (
+            select * from ranked
+             order by rn, mng_no
+             limit #{limit}
+        ), feat as (
+            select json_build_object(
+                       'type', 'Feature',
+                       'id', 'map:mart.' || mng_no,
+                       'geometry', st_asgeojson(geom)::json,
+                       'properties', json_build_object(
+                           'mng_no', mng_no,
+                           'bplc_nm', bplc_nm,
+                           'stor_se_nm', stor_se_nm,
+                           'bzstat_se_nm', bzstat_se_nm,
+                           'sals_stts_nm', sals_stts_nm,
+                           'dtl_sals_stts_nm', dtl_sals_stts_nm,
+                           'lctn_area', lctn_area,
+                           'rdnmadr', rdnmadr,
+                           'lnmadr', lnmadr,
+                           'phone_number', phone_number,
+                           'lon', lon,
+                           'lat', lat)) as feature
+              from capped
+        )
+        select json_build_object(
+                   'type', 'FeatureCollection',
+                   'features', coalesce(json_agg(feature), '[]'::json))::text
+          from feat
+    </select>
 </mapper>

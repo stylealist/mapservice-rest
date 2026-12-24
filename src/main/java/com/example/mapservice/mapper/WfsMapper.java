@@ -38,4 +38,24 @@ public interface WfsMapper {
     String governmentOfficeInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
                                       @Param("maxX") double maxX, @Param("maxY") double maxY,
                                       @Param("limit") int limit);
+
+    String schoolInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
+                            @Param("maxX") double maxX, @Param("maxY") double maxY,
+                            @Param("limit") int limit);
+
+    String parkInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
+                          @Param("maxX") double maxX, @Param("maxY") double maxY,
+                          @Param("limit") int limit);
+
+    String libraryInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
+                             @Param("maxX") double maxX, @Param("maxY") double maxY,
+                             @Param("limit") int limit);
+
+    String marketInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
+                            @Param("maxX") double maxX, @Param("maxY") double maxY,
+                            @Param("limit") int limit);
+
+    String martInfoByBbox(@Param("minX") double minX, @Param("minY") double minY,
+                          @Param("maxX") double maxX, @Param("maxY") double maxY,
+                          @Param("limit") int limit);
 }

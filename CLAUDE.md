@@ -50,7 +50,7 @@ Eureka에 등록되는(`@EnableDiscoveryClient`) Spring Boot 3.3.2 / Java 17 마
 여기서 경로·응답 형식을 바꾸면 그 파일의 `upstream` 값도 같은 작업에서 확인할 것.
 
 - **새 조회(GET) 엔드포인트를 추가하면, 같은 작업에서 공개 API에도 열지 판단하고 열 수 있으면 함께 추가할 것**
-  (절차·판단 기준·확인 방법은 `sj-lab/docs/openapi-expose-checklist.md`). 카탈로그에 항목 한 개만 더하면 되고
+  (절차·판단 기준·확인 방법은 `sj-lab/docs/openapi-expose-checklist.md`). 새 `map.*` 주변시설 레이어는 `WfsController` · `wfs-geojson.xml`과 함께 `sj-lab-openapi` · `sj-lab-admin`까지 한 번에 반영한다(`sj-lab/docs/layer-add-checklist.md`, 검증: `python C:\developer\workspace\sj-lab\scripts\check-layer-sync.py`). 카탈로그에 항목 한 개만 더하면 되고
   활용 페이지는 자동으로 늘어납니다. 쓰기 API(내업 기록·사진)와 첨부 중계는 열지 않습니다.
 - 미루면 "백엔드에는 있는데 공개 API에는 없는" 상태가 쌓여 공개 범위를 아무도 모르게 됩니다.
 
